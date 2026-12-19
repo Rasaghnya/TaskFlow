@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Information about the application user, including gamification progress.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "xp": { "type": "number", "description": "Experience points for gamification" },
+        "level": { "type": "number", "description": "User level based on activities" },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "notificationEnabled": { "type": "boolean" },
+            "theme": { "type": "string" }
+          }
+        }
+      },
+      "required": ["email"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A single task or to-do item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "isCompleted": { "type": "boolean" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "deadline": { "type": "string", "format": "date-time" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "sharedWith": { "type": "array", "items": { "type": "string" }, "description": "Array of user UIDs" },
+        "subtasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "isCompleted": { "type": "boolean" }
+            }
+          }
+        },
+        "pomodoro": {
+          "type": "object",
+          "properties": {
+            "expectedPomodoros": { "type": "number" },
+            "completedPomodoros": { "type": "number" },
+            "totalTimeSpent": { "type": "number", "description": "In seconds" }
+          }
+        },
+        "recurring": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "enum": ["none", "daily", "weekly", "monthly"] },
+            "interval": { "type": "number" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "ownerId", "isCompleted"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data."
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Tasks created by users or shared with them."
+    }
+  }
+}

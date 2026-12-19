@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Auth helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // User Profile Rules
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false; // Users shouldn't list each other
+      allow create: if isOwner(userId) && isEmailVerified();
+      allow update: if isOwner(userId) && isEmailVerified() && 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'settings', 'xp', 'level']);
+    }
+
+    // Task Rules
+    match /tasks/{taskId} {
+      function isTaskOwner() {
+        return request.auth.uid == resource.data.ownerId;
+      }
+
+      function isSharedWithMe() {
+        return request.auth.uid in resource.data.sharedWith;
+      }
+
+      function isValidTask(data) {
+        return data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+               data.ownerId == request.auth.uid &&
+               data.isCompleted is bool;
+      }
+
+      allow read: if isSignedIn() && (isTaskOwner() || isSharedWithMe());
+      allow create: if isSignedIn() && isEmailVerified() && isValidTask(request.resource.data);
+      allow update: if isSignedIn() && isEmailVerified() && (isTaskOwner() || isSharedWithMe()) &&
+        (
+          // Owner can change everything except ownerId
+          (isTaskOwner() && request.resource.data.ownerId == resource.data.ownerId) ||
+          // Collaborators can only change completion and subtasks
+          (isSharedWithMe() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isCompleted', 'subtasks']))
+        );
+      allow delete: if isSignedIn() && isTaskOwner();
+    }
+  }
+}
